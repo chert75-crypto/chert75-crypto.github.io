@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<!-- PWA: манифест и тема -->
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#3498db">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ПДД Неисправности">
+<link rel="apple-touch-icon" href="/icon-192.png">
+
+<!-- PWA: регистрация Service Worker -->
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js')
+        .then(reg => console.log('SW зарегистрирован:', reg.scope))
+        .catch(err => console.log('SW ошибка:', err));
+    });
+  }
+</script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Неисправности ТС и ответственность (КоАП РФ)</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #3498db;
+            --accent-hover: #2980b9;
+            --danger-color: #e74c3c;
+            --warning-color: #f39c12;
+            --success-color: #27ae60;
+            --bg-color: #f4f6f8;
+            --card-bg: #ffffff;
+            --text-color: #333333;
+            --border-color: #e1e4e8;
+            --sidebar-width: 300px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            line-height: 1.6;
+            display: flex;
+            min-height: 100vh;
+        }
+
+        /* Боковая навигация */
+        .sidebar {
+            width: var(--sidebar-width);
+            background-color: var(--card-bg);
+            border-right: 1px solid var(--border-color);
+            position: fixed;
+            height: 100vh;
+            overflow-y: auto;
+            padding: 25px 20px;
+            top: 0; left: 0; z-index: 100;
+            box-shadow: 2px 0 10px rgba(0,0,0,0.03);
+        }
+        .sidebar h2 { font-size: 1.1rem; margin-bottom: 20px; color: var(--primary-color); text-transform: uppercase; letter-spacing: 0.5px; }
+        .sidebar ul { list-style: none; }
+        .sidebar li { margin-bottom: 8px; }
+        .sidebar a {
+            text-decoration: none; color: #555; display: block; padding: 10px 15px;
+            border-radius: 6px; transition: all 0.2s ease; font-size: 0.9rem; border-left: 3px solid transparent;
+        }
+        .sidebar a:hover { background-color: #f0f7ff; color: var(--accent-color); }
+        .sidebar a.active { background-color: #e3f2fd; color: var(--accent-color); border-left-color: var(--accent-color); font-weight: 600; }
+
+        /* Основной контент */
+        .main-content { margin-left: var(--sidebar-width); flex: 1; padding: 40px 50px; max-width: 1000px; }
+        header { margin-bottom: 40px; padding-bottom: 25px; border-bottom: 2px solid var(--border-color); }
+        header h1 { font-size: 1.8rem; color: var(--primary-color); margin-bottom: 12px; line-height: 1.3; }
+        header p { color: #666; font-size: 0.95rem; margin-bottom: 8px; }
+        .source-links { margin-top: 15px; display: flex; flex-wrap: wrap; gap: 15px; }
+        .source-link { color: var(--accent-color); text-decoration: none; font-size: 0.9rem; display: inline-flex; align-items: center; }
+        .source-link:hover { text-decoration: underline; }
+
+        /* Блоки разделов */
+        section {
+            background: var(--card-bg); border-radius: 10px; padding: 30px;
+            margin-bottom: 30px; box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+            scroll-margin-top: 30px; transition: transform 0.2s ease;
+        }
+        section:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0,0,0,0.06); }
+        section h2 {
+            color: var(--primary-color); margin-bottom: 20px; padding-bottom: 12px;
+            border-bottom: 1px solid var(--border-color); font-size: 1.3rem;
+            display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 15px;
+        }
+        section h2 span.title-text { display: flex; align-items: center; }
+        section h2 span.title-text::before {
+            content: ""; display: inline-block; width: 8px; height: 24px;
+            background-color: var(--accent-color); border-radius: 4px; margin-right: 12px;
+        }
+
+        section ul { list-style-type: none; }
+        section li { margin-bottom: 18px; padding-left: 25px; position: relative; font-size: 0.95rem; }
+        section li::before {
+            content: "•"; color: var(--accent-color); font-weight: bold;
+            position: absolute; left: 5px; font-size: 1.4rem; line-height: 1.3;
+        }
+        section li strong { color: var(--primary-color); display: block; margin-bottom: 4px; font-size: 0.9rem; }
+
+        /* Кнопка и блок санкций */
+        .sanction-toggle {
+            background-color: #f8f9fa; border: 1px solid var(--border-color); color: var(--primary-color);
+            padding: 8px 16px; border-radius: 20px; cursor: pointer; font-size: 0.85rem;
+            display: inline-flex; align-items: center; gap: 6px; transition: all 0.2s ease; font-weight: 500;
+        }
+        .sanction-toggle:hover { background-color: #e3f2fd; border-color: var(--accent-color); color: var(--accent-color); }
+        .sanction-toggle .icon { transition: transform 0.3s ease; }
+        .sanction-toggle.active .icon { transform: rotate(180deg); }
+
+        .sanction-box {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease, opacity 0.3s ease, margin-top 0.3s ease;
+            opacity: 0;
+            margin-top: 0;
+            background-color: #fcfcfc;
+            border-radius: 8px;
+            border: 1px solid transparent;
+        }
+        .sanction-box.open {
+            max-height: 1000px; /* Увеличено с 500px для гарантированного отображения любого объема текста */
+            opacity: 1;
+            margin-top: 20px;
+            border-color: var(--border-color);
+        }
+
+        .sanction-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; padding: 20px; }
+        .sanction-item { padding: 15px; border-radius: 6px; background: white; border-left: 4px solid #ccc; }
+        .sanction-item.driver { border-left-color: var(--accent-color); }
+        .sanction-item.official { border-left-color: var(--warning-color); }
+        .sanction-item.legal { border-left-color: var(--danger-color); }
+
+        .sanction-role { font-size: 0.75rem; text-transform: uppercase; font-weight: 700; letter-spacing: 0.5px; color: #7f8c8d; margin-bottom: 6px; }
+        .sanction-fine { font-size: 1.1rem; font-weight: 700; color: var(--primary-color); margin-bottom: 6px; }
+        .sanction-article { font-size: 0.8rem; color: #666; font-style: italic; }
+
+        /* Подвал */
+        footer { margin-top: 50px; padding-top: 25px; border-top: 1px solid var(--border-color); text-align: center; color: #888; font-size: 0.85rem; padding-bottom: 80px; }
+
+        /* Кнопка "Наверх" */
+        .back-to-top {
+            position: fixed; bottom: 30px; right: 30px; width: 50px; height: 50px; border-radius: 50%;
+            background-color: var(--accent-color); color: white; border: none; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 15px rgba(52, 152, 219, 0.4);
+            opacity: 0; visibility: hidden; transform: translateY(20px);
+            transition: opacity 0.3s ease, visibility 0.3s ease, transform 0.3s ease, background-color 0.2s ease; z-index: 1000;
+        }
+        .back-to-top.show { opacity: 1; visibility: visible; transform: translateY(0); }
+        .back-to-top:hover { background-color: var(--accent-hover); transform: translateY(-3px); box-shadow: 0 6px 20px rgba(52, 152, 219, 0.6); }
+        .back-to-top svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+
+        /* Адаптивность */
+        @media (max-width: 900px) {
+            body { flex-direction: column; }
+            .sidebar { width: 100%; height: auto; position: relative; border-right: none; border-bottom: 1px solid var(--border-color); padding: 15px; }
+            .sidebar h2 { display: none; }
+            .sidebar ul { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 10px; padding-bottom: 5px; -webkit-overflow-scrolling: touch; }
+            .sidebar li { margin-bottom: 0; flex-shrink: 0; }
+            .sidebar a { padding: 8px 14px; font-size: 0.85rem; white-space: nowrap; border-left: none; border-bottom: 3px solid transparent; }
+            .sidebar a.active { border-left-color: transparent; border-bottom-color: var(--accent-color); }
+            .main-content { margin-left: 0; padding: 25px 20px; }
+            header h1 { font-size: 1.4rem; }
+            .back-to-top { bottom: 20px; right: 20px; width: 48px; height: 48px; }
+            .back-to-top svg { width: 22px; height: 22px; }
+        }
+    </style>
+</head>
+<body>
+
+    <nav class="sidebar">
+        <h2>Содержание</h2>
+        <ul>
+            <li><a href="#section-1">1. Тормозные системы</a></li>
+            <li><a href="#section-2">2. Рулевое управление</a></li>
+            <li><a href="#section-3">3. Освещение и сигнализация</a></li>
+            <li><a href="#section-4">4. Обзорность ТС</a></li>
+            <li><a href="#section-5">5. Колеса и шины</a></li>
+            <li><a href="#section-6">6. Сцепные устройства</a></li>
+            <li><a href="#section-7">7. Удерживающие системы</a></li>
+            <li><a href="#section-8">8. Двигатель</a></li>
+            <li><a href="#section-9">9. Прочие элементы</a></li>
+            <li><a href="#section-10">10. Комплектность ТС</a></li>
+        </ul>
+    </nav>
+
+    <main class="main-content">
+        <header>
+            <h1>Неисправности ТС и административная ответственность</h1>
+            <p>Сводный справочник на основе <strong>Перечня неисправностей</strong> (Приложение к Постановлению Правительства РФ № 1090) и норм <strong>КоАП РФ</strong>.</p>
+            <div class="source-links">
+                <a href="https://www.consultant.ru/document/cons_doc_LAW_2709/f22216f825c9e6622c19a794206ff08316ae57be/" target="_blank" class="source-link">📄 Перечень неисправностей →</a>
+                <a href="https://www.consultant.ru/document/cons_doc_LAW_34661/" target="_blank" class="source-link">⚖️ Кодекс об административных правонарушениях →</a>
+            </div>
+        </header>
+
+        <!-- 1. Тормозные системы -->
+        <section id="section-1">
+            <h2>
+                <span class="title-text">1. Тормозные системы</span>
+                <button class="sanction-toggle" onclick="toggleSanctions(this)">⚖️ Санкции <span class="icon">▼</span></button>
+            </h2>
+            <div class="sanction-box">
+                <div class="sanction-grid">
+                    <div class="sanction-item driver">
+                        <div class="sanction-role">Водитель</div>
+                        <div class="sanction-fine">500 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.5 ч. 1 (или ч. 2, если неисправность заведомо известна)</div>
+                    </div>
+                    <div class="sanction-item official">
+                        <div class="sanction-role">Должностное лицо</div>
+                        <div class="sanction-fine">3 000 – 5 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.31 ч. 2 (Выпуск на линию неисправного ТС)</div>
+                    </div>
+                    <div class="sanction-item legal">
+                        <div class="sanction-role">Юридическое лицо</div>
+                        <div class="sanction-fine">50 000 – 100 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.31 ч. 2</div>
+                    </div>
+                </div>
+            </div>
+            <ul>
+                <li><strong>Пункт 1.1</strong> Рабочая тормозная система не обеспечивает нормативы эффективности торможения (ТР ТС 018/2011).</li>
+                <li><strong>Пункт 1.2</strong> Нарушена герметичность гидравлического тормозного привода (следы тормозной жидкости).</li>
+                <li><strong>Пункт 1.3</strong> Нарушена герметичность пневматического/пневмогидравлического приводов, утечка воздуха.</li>
+                <li><strong>Пункт 1.4</strong> Тормозные трубопроводы и шланги имеют перегибы, трещины, разрывы.</li>
+                <li><strong>Пункт 1.5</strong> Неисправны средства сигнализации, манометры, устройство фиксации стояночного тормоза.</li>
+                <li><strong>Пункт 1.6</strong> Гибкие шланги соединены переходными элементами или их длина/расположение не обеспечивают герметичность.</li>
+                <li><strong>Пункт 1.7 - 1.11</strong> Трещины деталей привода, демонтаж регулятора сил, неисправность стояночной системы или АБС.</li>
+            </ul>
+        </section>
+
+        <!-- 2. Рулевое управление -->
+        <section id="section-2">
+            <h2>
+                <span class="title-text">2. Рулевое управление</span>
+                <button class="sanction-toggle" onclick="toggleSanctions(this)">⚖️ Санкции <span class="icon">▼</span></button>
+            </h2>
+            <div class="sanction-box">
+                <div class="sanction-grid">
+                    <div class="sanction-item driver">
+                        <div class="sanction-role">Водитель</div>
+                        <div class="sanction-fine">500 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.5 ч. 2 (Заведомо неисправное рулевое управление)</div>
+                    </div>
+                    <div class="sanction-item official">
+                        <div class="sanction-role">Должностное лицо</div>
+                        <div class="sanction-fine">3 000 – 5 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.31 ч. 2</div>
+                    </div>
+                    <div class="sanction-item legal">
+                        <div class="sanction-role">Юридическое лицо</div>
+                        <div class="sanction-fine">50 000 – 100 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.31 ч. 2</div>
+                    </div>
+                </div>
+            </div>
+            <ul>
+                <li><strong>Пункт 2.1 - 2.2</strong> Неисправен/отсутствует усилитель руля или имеется подтекание рабочей жидкости.</li>
+                <li><strong>Пункт 2.3</strong> Суммарный люфт превышает предельные значения (10° легковые, 20° автобусы, 25° грузовые).</li>
+                <li><strong>Пункт 2.4 - 2.6</strong> Повреждены детали крепления, резьбовые соединения не затянуты, есть самопроизвольный поворот руля.</li>
+            </ul>
+        </section>
+
+        <!-- 3. Освещение -->
+        <section id="section-3">
+            <h2>
+                <span class="title-text">3. Освещение и световая сигнализация</span>
+                <button class="sanction-toggle" onclick="toggleSanctions(this)">⚖️ Санкции <span class="icon">▼</span></button>
+            </h2>
+            <div class="sanction-box">
+                <div class="sanction-grid">
+                    <div class="sanction-item driver">
+                        <div class="sanction-role">Водитель</div>
+                        <div class="sanction-fine">500 ₽ или Лишение 6-12 мес.</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.5 ч. 1 (общие неисправности) или ч. 3 (красные огни спереди / несоответствующий режим)</div>
+                    </div>
+                    <div class="sanction-item official">
+                        <div class="sanction-role">Должностное лицо</div>
+                        <div class="sanction-fine">2 000 – 2 500 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.4 ч. 1 (Незаконная установка спец. световых приборов)</div>
+                    </div>
+                    <div class="sanction-item legal">
+                        <div class="sanction-role">Юридическое лицо</div>
+                        <div class="sanction-fine">400 000 – 500 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.4 ч. 1 (с конфискацией приборов)</div>
+                    </div>
+                </div>
+            </div>
+            <ul>
+                <li><strong>Пункт 3.1 - 3.2</strong> Количество, расположение, цвет и класс источников света не соответствуют документации.</li>
+                <li><strong>Пункт 3.3 - 3.4</strong> Неверная регулировка фар или неисправно автокорректирующее устройство (для фар > 2000 люмен).</li>
+                <li><strong>Пункт 3.5 - 3.8</strong> Повреждены рассеиватели, установлены посторонние оптические элементы, неверные лампы.</li>
+                <li><strong>Пункт 3.9 - 3.11</strong> Не работают в постоянном режиме: фонари заднего хода, стоп-сигналы, габариты.</li>
+            </ul>
+        </section>
+
+        <!-- 4. Обзорность -->
+        <section id="section-4">
+            <h2>
+                <span class="title-text">4. Обзорность транспортного средства</span>
+                <button class="sanction-toggle" onclick="toggleSanctions(this)">⚖️ Санкции <span class="icon">▼</span></button>
+            </h2>
+            <div class="sanction-box">
+                <div class="sanction-grid">
+                    <div class="sanction-item driver">
+                        <div class="sanction-role">Водитель</div>
+                        <div class="sanction-fine">500 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.5 ч. 3.1 (Несоответствие светопропускания стекол)</div>
+                    </div>
+                    <div class="sanction-item official">
+                        <div class="sanction-role">Должностное лицо</div>
+                        <div class="sanction-fine">3 000 – 5 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.31 ч. 2</div>
+                    </div>
+                    <div class="sanction-item legal">
+                        <div class="sanction-role">Юридическое лицо</div>
+                        <div class="sanction-fine">50 000 – 100 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.31 ч. 2</div>
+                    </div>
+                </div>
+            </div>
+            <ul>
+                <li><strong>Пункт 4.1 - 4.2</strong> Отсутствуют предусмотренные стекла, установлены предметы, ограничивающие обзорность.</li>
+                <li><strong>Пункт 4.3</strong> Светопропускание ветрового стекла и стекол передней обзорности менее 70% (бронированных – 60%).</li>
+                <li><strong>Пункт 4.4 - 4.6</strong> Неверные зеркала заднего вида, неисправны стеклоочистители/омыватели, нанесены зеркальные покрытия.</li>
+            </ul>
+        </section>
+
+        <!-- 5. Колеса и шины -->
+        <section id="section-5">
+            <h2>
+                <span class="title-text">5. Колеса и шины</span>
+                <button class="sanction-toggle" onclick="toggleSanctions(this)">⚖️ Санкции <span class="icon">▼</span></button>
+            </h2>
+            <div class="sanction-box">
+                <div class="sanction-grid">
+                    <div class="sanction-item driver">
+                        <div class="sanction-role">Водитель</div>
+                        <div class="sanction-fine">500 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.5 ч. 1</div>
+                    </div>
+                    <div class="sanction-item official">
+                        <div class="sanction-role">Должностное лицо</div>
+                        <div class="sanction-fine">3 000 – 5 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.31 ч. 2</div>
+                    </div>
+                    <div class="sanction-item legal">
+                        <div class="sanction-role">Юридическое лицо</div>
+                        <div class="sanction-fine">50 000 – 100 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.31 ч. 2</div>
+                    </div>
+                </div>
+            </div>
+            <ul>
+                <li><strong>Пункт 5.1 - 5.2</strong> Шины не по размеру/нагрузке, шипованные шины летом (июнь-август), отсутствие зимних шин зимой (дек-фев) на M1/N1.</li>
+                <li><strong>Пункт 5.3 - 5.5</strong> Глубина протектора менее: 0,8 мм (мото), 1 мм (грузовые/прицепы), 1,6 мм (легковые), 2 мм (автобусы). Для зимних шин на снегу – менее 4 мм.</li>
+                <li><strong>Пункт 5.6 - 5.11</strong> Повреждения до корда, вздутия, отсутствие болтов/гаек, разные шины на одной оси, заглушки вместо золотников.</li>
+            </ul>
+        </section>
+
+        <!-- 6. Сцепные устройства -->
+        <section id="section-6">
+            <h2>
+                <span class="title-text">6. Сцепные устройства</span>
+                <button class="sanction-toggle" onclick="toggleSanctions(this)">⚖️ Санкции <span class="icon">▼</span></button>
+            </h2>
+            <div class="sanction-box">
+                <div class="sanction-grid">
+                    <div class="sanction-item driver">
+                        <div class="sanction-role">Водитель</div>
+                        <div class="sanction-fine">500 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.5 ч. 2 (Заведомо неисправное сцепное устройство)</div>
+                    </div>
+                    <div class="sanction-item official">
+                        <div class="sanction-role">Должностное лицо</div>
+                        <div class="sanction-fine">3 000 – 5 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.31 ч. 2</div>
+                    </div>
+                    <div class="sanction-item legal">
+                        <div class="sanction-role">Юридическое лицо</div>
+                        <div class="sanction-fine">50 000 – 100 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.31 ч. 2</div>
+                    </div>
+                </div>
+            </div>
+            <ul>
+                <li><strong>Пункт 6.1 - 6.5</strong> Деформации, трещины шкворня, дышла, тягового крюка; отсутствие или неисправность предохранительных цепей/тросов; незатянутые болтовые соединения.</li>
+            </ul>
+        </section>
+
+        <!-- 7. Удерживающие системы -->
+        <section id="section-7">
+            <h2>
+                <span class="title-text">7. Удерживающие системы пассивной безопасности</span>
+                <button class="sanction-toggle" onclick="toggleSanctions(this)">⚖️ Санкции <span class="icon">▼</span></button>
+            </h2>
+            <div class="sanction-box">
+                <div class="sanction-grid">
+                    <div class="sanction-item driver">
+                        <div class="sanction-role">Водитель</div>
+                        <div class="sanction-fine">1 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.6 (Нарушение правил применения ремней безопасности)</div>
+                    </div>
+                    <div class="sanction-item official">
+                        <div class="sanction-role">Должностное лицо</div>
+                        <div class="sanction-fine">20 000 – 30 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.31.1 ч. 1 (Нарушение требований обеспечения безопасности перевозок)</div>
+                    </div>
+                    <div class="sanction-item legal">
+                        <div class="sanction-role">Юридическое лицо</div>
+                        <div class="sanction-fine">90 000 – 100 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.31.1 ч. 1</div>
+                    </div>
+                </div>
+            </div>
+            <ul>
+                <li><strong>Пункт 7.1 - 7.2</strong> Ремни безопасности отсутствуют, имеют надрывы, замок не фиксирует «язык», катушка не блокируется при резком рывке.</li>
+            </ul>
+        </section>
+
+        <!-- 8. Двигатель -->
+        <section id="section-8">
+            <h2>
+                <span class="title-text">8. Двигатель</span>
+                <button class="sanction-toggle" onclick="toggleSanctions(this)">⚖️ Санкции <span class="icon">▼</span></button>
+            </h2>
+            <div class="sanction-box">
+                <div class="sanction-grid">
+                    <div class="sanction-item driver">
+                        <div class="sanction-role">Водитель</div>
+                        <div class="sanction-fine">500 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.5 ч. 1</div>
+                    </div>
+                    <div class="sanction-item official">
+                        <div class="sanction-role">Должностное лицо</div>
+                        <div class="sanction-fine">3 000 – 5 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.31 ч. 2</div>
+                    </div>
+                    <div class="sanction-item legal">
+                        <div class="sanction-role">Юридическое лицо</div>
+                        <div class="sanction-fine">50 000 – 100 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.31 ч. 2</div>
+                    </div>
+                </div>
+            </div>
+            <ul>
+                <li><strong>Пункт 8.1 - 8.5</strong> Превышение содержания вредных веществ и дымности, негерметичность систем питания и выпуска, подтекание топлива, неисправности газобаллонного оборудования, превышение уровня шума.</li>
+            </ul>
+        </section>
+
+        <!-- 9. Прочие элементы -->
+        <section id="section-9">
+            <h2>
+                <span class="title-text">9. Прочие элементы конструкции и оборудование</span>
+                <button class="sanction-toggle" onclick="toggleSanctions(this)">⚖️ Санкции <span class="icon">▼</span></button>
+            </h2>
+            <div class="sanction-box">
+                <div class="sanction-grid">
+                    <div class="sanction-item driver">
+                        <div class="sanction-role">Водитель</div>
+                        <div class="sanction-fine">500 ₽ – 2 500 ₽ или Лишение 1-2 года</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.4, 12.5 (за спец. сигналы, "кенгурятники", цветографические схемы)</div>
+                    </div>
+                    <div class="sanction-item official">
+                        <div class="sanction-role">Должностное лицо</div>
+                        <div class="sanction-fine">7 000 – 10 000 ₽ (тахограф)<br>2 000 – 2 500 ₽ (спец. сигналы)</div>
+                        <div class="sanction-article">КоАП РФ ст. 11.23 (тахограф), ст. 12.4 (спец. сигналы)</div>
+                    </div>
+                    <div class="sanction-item legal">
+                        <div class="sanction-role">Юридическое лицо</div>
+                        <div class="sanction-fine">20 000 – 50 000 ₽ (тахограф)<br>400 000 – 500 000 ₽ (спец. сигналы)</div>
+                        <div class="sanction-article">КоАП РФ ст. 11.23, ст. 12.4</div>
+                    </div>
+                </div>
+            </div>
+            <ul>
+                <li><strong>Пункт 9.1 - 9.6</strong> Отсутствие защитных устройств, замков дверей, неисправный звуковой сигнал, трещины подвески, короткое замыкание проводки.</li>
+                <li><strong>Пункт 9.7</strong> Незаконная установка спец. световых/звуковых сигналов или нанесение цветографической схемы оперативных служб.</li>
+                <li><strong>Пункт 9.10 - 9.11</strong> Незаконное внесение изменений в конструкцию, установка выступающих конструкций из стали ("кенгурятников") на легковые авто.</li>
+                <li><strong>Пункт 9.12 - 9.23</strong> Несоответствие специализированных ТС (цистерны, фургоны, эвакуаторы, перевозка опасных грузов) требованиям техрегламента.</li>
+            </ul>
+        </section>
+
+        <!-- 10. Комплектность -->
+        <section id="section-10">
+            <h2>
+                <span class="title-text">10. Комплектность транспортных средств</span>
+                <button class="sanction-toggle" onclick="toggleSanctions(this)">⚖️ Санкции <span class="icon">▼</span></button>
+            </h2>
+            <div class="sanction-box">
+                <div class="sanction-grid">
+                    <div class="sanction-item driver">
+                        <div class="sanction-role">Водитель</div>
+                        <div class="sanction-fine">500 ₽ – 2 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.5 ч. 1 (отсутствие знаков) или ч. 1.1 (отсутствие диагностической карты - 2 000 ₽)</div>
+                    </div>
+                    <div class="sanction-item official">
+                        <div class="sanction-role">Должностное лицо</div>
+                        <div class="sanction-fine">3 000 – 5 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.31 ч. 2 (Выпуск без техосмотра)</div>
+                    </div>
+                    <div class="sanction-item legal">
+                        <div class="sanction-role">Юридическое лицо</div>
+                        <div class="sanction-fine">50 000 – 100 000 ₽</div>
+                        <div class="sanction-article">КоАП РФ ст. 12.31 ч. 2</div>
+                    </div>
+                </div>
+            </div>
+            <ul>
+                <li><strong>Пункт 10.1</strong> Несоответствие гос. регистрационного знака ГОСТу, применение материалов, скрывающих или видоизменяющих номер.</li>
+                <li><strong>Пункт 10.2</strong> Отсутствие обязательных опознавательных знаков ("Шипы", "Инвалид", "Учебное ТС", "Автопоезд" и др.).</li>
+                <li><strong>Пункт 10.3</strong> Отсутствие знаков "СНГ" или "КПГ" на газобаллонных ТС.</li>
+                <li><strong>Пункт 10.4</strong> Отсутствие цепей противоскольжения у грузовых и пассажирских ТС в зимний период при отсутствии зимних шин.</li>
+            </ul>
+        </section>
+
+        <footer>
+            <p>Данный материал носит справочный характер. Размеры штрафов актуальны на 2026 год.</p>
+            <p>Для проверки актуальных редакций используйте <a href="https://www.consultant.ru" target="_blank" style="color: var(--accent-color);">КонсультантПлюс</a>.</p>
+        </footer>
+    </main>
+
+    <button id="backToTop" class="back-to-top" aria-label="Вернуться наверх">
+        <svg viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"></polyline></svg>
+    </button>
+
+    <script>
+        // Функция раскрытия/скрытия блока санкций
+        function toggleSanctions(button) {
+            const box = button.parentElement.nextElementSibling;
+            const isOpen = box.classList.contains('open');
+            
+            // Закрываем все остальные открытые блоки для чистоты интерфейса
+            document.querySelectorAll('.sanction-box.open').forEach(openBox => {
+                if (openBox !== box) {
+                    openBox.classList.remove('open');
+                    openBox.previousElementSibling.querySelector('.sanction-toggle').classList.remove('active');
+                }
+            });
+
+            if (isOpen) {
+                box.classList.remove('open');
+                button.classList.remove('active');
+            } else {
+                box.classList.add('open');
+                button.classList.add('active');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const sections = document.querySelectorAll('section');
+            const navLinks = document.querySelectorAll('.sidebar a');
+            const backToTopBtn = document.getElementById('backToTop');
+
+            window.addEventListener('scroll', () => {
+                // Кнопка "Наверх"
+                if (window.scrollY > 400) {
+                    backToTopBtn.classList.add('show');
+                } else {
+                    backToTopBtn.classList.remove('show');
+                }
+
+                // Scroll Spy (подсветка меню)
+                let current = '';
+                const scrollPosition = window.scrollY + 150;
+
+                sections.forEach(section => {
+                    const sectionTop = section.offsetTop;
+                    const sectionHeight = section.clientHeight;
+                    if (scrollPosition >= sectionTop && scrollPosition < sectionTop + sectionHeight) {
+                        current = section.getAttribute('id');
+                    }
+                });
+
+                if ((window.innerHeight + window.scrollY) >= document.body.offsetHeight - 50) {
+                    current = sections[sections.length - 1].getAttribute('id');
+                }
+
+                navLinks.forEach(link => {
+                    link.classList.remove('active');
+                    if (link.getAttribute('href') === `#${current}`) {
+                        link.classList.add('active');
+                    }
+                });
+            });
+            
+            backToTopBtn.addEventListener('click', () => {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+
+            window.dispatchEvent(new Event('scroll'));
+        });
+    </script>
+</body>
+</html>
